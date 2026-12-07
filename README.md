@@ -46,7 +46,7 @@ Story options in the config:
 - `cutout: null` on a story step shows just its photo, with nothing floating over it.
 - `place: "corner"` on a story step moves its cutout into the bottom-right corner.
 
-Only run `npm install` and then `npm run build` if you change anything in `src/`, the 3D code. The build writes `js/scenes.js`.
+Only run `npm install` and then `npm run build:scenes` if you change anything in `src/`, the 3D code. The build writes `js/scenes.js`.
 If you replace any of the cherry/bean photos, run `python tools/make-textures.py` first. It needs numpy, opencv-python and Pillow. It lines the photos up into `assets/3d/textures/` and `src/outlines.json`.
 
 ## Files
