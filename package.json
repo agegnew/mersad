@@ -1,0 +1,14 @@
+{
+  "name": "cafe-template",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Cafe one-page template. Edit js/config.js per shop. Run `npm run build` after changing anything in src/.",
+  "scripts": {
+    "build": "esbuild src/index.js --bundle --minify --format=esm --target=es2020 --outfile=js/scenes.js",
+    "serve": "python -m http.server 8080"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "0.187.0"
+  }
+}

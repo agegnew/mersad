@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cafe</title>
+  <meta name="description" content="">
+  <meta name="theme-color" content="#1E3A2F">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%231E3A2F'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23E3A23B'/%3E%3C/svg%3E" data-favicon>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@200..700&display=swap" rel="stylesheet">
+  <link rel="preload" href="assets/3d/cafe-cup.glb" as="fetch" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/config.js"></script>
+</head>
+<body>
+  <a class="skip" href="#menu">Skip to the menu</a>
+
+  <header class="bar" data-bar>
+    <a class="bar__brand" href="#top" data-shop="name"></a>
+    <nav class="bar__nav" aria-label="Sections">
+      <a href="#menu">Menu</a>
+      <a href="#visit">Visit</a>
+    </nav>
+    <a class="btn btn--accent btn--small" data-wa target="_blank" rel="noopener">Order</a>
+  </header>
+
+  <main>
+    <!-- 1. Hero: 3D cup. On scroll the lid lifts and the camera dives into the latte. -->
+    <section class="hero" id="top" data-hero>
+      <div class="hero__stage">
+        <div class="hero__sun" aria-hidden="true"></div>
+        <canvas class="hero__fronds" data-fronds aria-hidden="true"></canvas>
+        <h1 class="hero__name" data-hero-name><span class="sr-only" data-shop="name"></span></h1>
+        <canvas class="hero__cup" data-cup aria-hidden="true"></canvas>
+        <img class="hero__fallback" data-cup-fallback src="assets/img/d02-cappuccino.webp" alt="" hidden>
+        <div class="hero__foot" data-hero-foot>
+          <p class="hero__tagline" data-shop="tagline"></p>
+          <div class="hero__actions">
+            <a class="btn btn--accent" data-wa target="_blank" rel="noopener">Order on WhatsApp</a>
+            <a class="btn btn--ghost" href="#menu">See the menu</a>
+          </div>
+        </div>
+        <p class="hero__bridge" data-hero-bridge data-shop="storyIntro"></p>
+      </div>
+    </section>
+
+    <!-- 2. Story: bean to cup, pinned, one step per screen of scrolling. -->
+    <section class="story" id="story" aria-label="How we make your coffee" data-story>
+      <div class="story__stage">
+        <div class="story__photos" data-story-photos></div>
+        <div class="story__cutouts" data-story-cutouts aria-hidden="true"></div>
+        <!-- above the cutouts: the 3D cherry comes off the branch photo, and the 3D bean sits on its photo until it fades -->
+        <canvas class="story__3d" data-story-3d aria-hidden="true"></canvas>
+        <ol class="story__steps" data-story-steps></ol>
+        <div class="story__progress" aria-hidden="true"><span data-story-bar></span></div>
+      </div>
+    </section>
+
+    <!-- 3. House favourites: horizontal slider. -->
+    <section class="sig" id="favourites" aria-labelledby="sig-title" data-sig>
+      <div class="sig__stage">
+        <h2 class="sig__title" id="sig-title">House favourites</h2>
+        <div class="sig__track" data-sig-track></div>
+      </div>
+    </section>
+
+    <!-- 4. Menu with WhatsApp ordering. -->
+    <section class="menu" id="menu" aria-labelledby="menu-title">
+      <div class="menu__head">
+        <h2 class="menu__title" id="menu-title">Menu</h2>
+        <p class="menu__note">Tap + to add, then send your order straight to our WhatsApp.</p>
+      </div>
+      <div class="menu__tabs" role="tablist" aria-label="Menu categories" data-menu-tabs></div>
+      <div class="menu__panels" data-menu-panels></div>
+    </section>
+
+    <!-- 5. The place + reviews. -->
+    <section class="place" id="place" aria-labelledby="place-title">
+      <h2 class="place__title" id="place-title">Stay a while</h2>
+      <div class="place__collage" data-gallery></div>
+      <div class="place__rating" data-rating></div>
+      <div class="place__reviews" data-reviews tabindex="0" aria-label="Customer reviews"></div>
+    </section>
+
+    <!-- 6. Visit: hours, map, contact. -->
+    <section class="visit" id="visit" aria-labelledby="visit-title">
+      <div class="visit__info">
+        <h2 class="visit__title" id="visit-title">Visit us</h2>
+        <p class="visit__status" data-open-status></p>
+        <p class="visit__address" data-shop="address"></p>
+        <div class="visit__actions">
+          <a class="btn btn--accent" data-maps target="_blank" rel="noopener">Get directions</a>
+          <a class="btn btn--ghost" data-call>Call</a>
+          <a class="btn btn--ghost" data-wa target="_blank" rel="noopener">WhatsApp</a>
+        </div>
+        <table class="visit__hours" data-hours aria-label="Opening hours"></table>
+      </div>
+      <div class="visit__map" data-map></div>
+      <div class="visit__qr" data-qr-wrap>
+        <div class="visit__qr-code" data-qr></div>
+        <p>Scan to open this menu on your phone.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p class="foot__name" data-shop="name"></p>
+    <div class="foot__links">
+      <a data-instagram target="_blank" rel="noopener">Instagram</a>
+      <a data-wa target="_blank" rel="noopener">WhatsApp</a>
+      <a data-call>Call</a>
+    </div>
+    <p class="foot__small"><span data-year></span> <span data-shop="name"></span>. <a data-credit></a></p>
+  </footer>
+
+  <!-- Order bar: appears once something is in the order. -->
+  <div class="order is-empty" data-order>
+    <div class="order__summary">
+      <p class="order__total" data-order-total></p>
+      <p class="order__meta"><span data-order-count></span><button class="order__clear" type="button" data-order-clear>Clear</button></p>
+    </div>
+    <a class="btn btn--accent order__send" data-order-send target="_blank" rel="noopener">Send order on WhatsApp</a>
+  </div>
+  <p class="toast" data-toast role="status" aria-live="polite"></p>
+
+  <script src="vendor/gsap.min.js"></script>
+  <script src="vendor/ScrollTrigger.min.js"></script>
+  <script src="vendor/SplitText.min.js"></script>
+  <script src="vendor/lenis.min.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
