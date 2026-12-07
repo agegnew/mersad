@@ -316,7 +316,12 @@ if (!reduced && window.gsap) {
   const { gsap, ScrollTrigger, SplitText } = window;
   gsap.registerPlugin(ScrollTrigger, SplitText);
 
-  lenis = new window.Lenis({ lerp: 0.1 });
+  // A phone swipe carries the page a screen or two, so on touch phones the scroll-driven parts (cup, story,
+  // favourites) get ROOM times more scroll: the same swipe plays less of the animation. Mouse/trackpad: 1.
+  const ROOM = matchMedia('(hover: none) and (pointer: coarse)').matches ? 2 : 1;
+  document.documentElement.style.setProperty('--room', ROOM);
+
+  lenis =new window.Lenis({ lerp: 0.1 });
   lenis.on('scroll', ScrollTrigger.update);
   gsap.ticker.add((t) => lenis.raf(t * 1000));
   gsap.ticker.lagSmoothing(0);
@@ -335,7 +340,7 @@ if (!reduced && window.gsap) {
   heroScroll = ScrollTrigger.create({ trigger: hero, start: 'top top', end: 'bottom bottom', onUpdate: (self) => cup?.setProgress(self.progress) });
   // once the camera dives into the (light) latte, the bar needs its own background
   ScrollTrigger.create({ trigger: hero, start: () => `top+=${(hero.offsetHeight - innerHeight) * 0.55} top`, end: 'max', toggleClass: { targets: bar, className: 'is-solid' } });
-  gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: '+=55%', scrub: true } })
+  gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: `+=${55 * ROOM}%`, scrub: true } })
     .to(heroFoot, { autoAlpha: 0, y: 40, ease: 'none' }, 0)
     .to(chars, { y: () => -0.8 * chars[0].offsetHeight, stagger: 0.04, ease: 'none' }, 0)
     .to(heroName, { opacity: 0, ease: 'none' }, 0)
@@ -477,14 +482,14 @@ if (!reduced && window.gsap) {
     bean.setProgress(0);
   }
   // section length follows the timeline: ~70% of a screen of scrolling per beat
-  storyEl.style.height = `${Math.round(story.duration() * 70 + 70)}vh`;
+  storyEl.style.height = `${Math.round(story.duration() * 70 * ROOM + 70)}vh`;
   ScrollTrigger.create({ trigger: storyEl, start: 'top 35%', end: 'bottom bottom', scrub: 0.6, animation: story, invalidateOnRefresh: true });
   gsap.to('[data-story-bar]', { scaleX: 1, ease: 'none', scrollTrigger: { trigger: storyEl, start: 'top top', end: 'bottom bottom', scrub: true } });
 
   // house favourites: vertical scroll moves the slides sideways
   const sig = $('[data-sig]');
   const slides = $$('.sig__slide', sigTrack);
-  sig.style.height = `${slides.length * 85 + 160}vh`;
+  sig.style.height = `${Math.round(slides.length * 85 * ROOM + 160)}vh`;
   const slide = gsap.to(sigTrack, {
     x: () => -(sigTrack.scrollWidth - innerWidth), ease: 'none',
     // hold the first and last slide for a moment before/after the sideways move

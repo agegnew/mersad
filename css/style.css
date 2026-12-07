@@ -80,7 +80,8 @@ button { font: inherit; color: inherit; }
 @media (min-width: 720px) { .bar__nav { display: flex; } }
 
 /* ---------- 1. hero ---------- */
-.hero { position: relative; height: 330vh; }
+/* one screen + 230vh of scroll for the cup; --room (set in main.js) stretches the scroll on touch phones */
+.hero { position: relative; height: calc(100vh + 230vh * var(--room, 1)); }
 .hero__stage {
   position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden;
   background: radial-gradient(120% 80% at 50% 100%, var(--ground-deep), var(--ground) 60%);
