@@ -306,6 +306,85 @@ $$('a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => {
   scrollToEl(el);
 }));
 
+/* ---------- phones: steady touch glide ----------
+   The finger drags the page 1:1. On release inside the scroll story (cup, story, favourites) the page glides on to
+   the next scene at a steady pace, starting at the finger's speed: a flick can't fly through the animation, and a
+   slow drag settles on the nearest scene. Below the favourites a release flings like a normal phone, but a fling
+   back up stops on the last favourite. In the favourites, sideways swipes move the slides too.
+   rests(): scroll positions where a scene is complete. slider(): the favourites' scroll range (see below). */
+function touchGlide(lenis, { rests, slider }) {
+  const FLICK = 150;     // px/s: a slower release just settles on the nearest scene
+  const FLING = 0.42;    // s: how long a normal fling (below the story) keeps going, like a phone's own
+  let g = null;          // the touch in progress
+  // eases from slope s0 (the finger's speed, relative to the glide's average speed) to a gentle stop
+  const easeFrom = (s0) => (x) => ((s0 - 2) * x + (3 - 2 * s0)) * x * x + s0 * x;
+  function glide(to, v, { base = 0.45, perScreen = 0.65, max = 2.4 } = {}) {
+    const from = lenis.animatedScroll, dist = Math.abs(to - from);
+    if (dist < 1) return;
+    const dur = Math.min(max, Math.max(0.6, base + (perScreen * dist) / innerHeight));
+    const s0 = Math.min(2.2, Math.max(0, (v * Math.sign(to - from) * dur) / dist));
+    lenis.scrollTo(to, { programmatic: false, duration: dur, easing: easeFrom(s0), force: true });
+  }
+  // next scene in the swipe's direction, or the nearest one for a slow release
+  const pick = (R, pos, v) => (Math.abs(v) < FLICK
+    ? R.reduce((a, b) => (Math.abs(b - pos) < Math.abs(a - pos) ? b : a))
+    : v > 0 ? (R.find((r) => r > pos + 4) ?? R[R.length - 1]) : ([...R].reverse().find((r) => r < pos - 4) ?? R[0]));
+  const within = (x, s) => x >= s.start - 2 && x <= s.end + 2;
+
+  return (e) => {
+    const ev = e.event, type = ev.type;
+    if (!type.startsWith('touch')) return true;
+    if (type === 'touchstart') {
+      const pos = lenis.actualScroll, s = slider();
+      g = {
+        // the menu tabs and reviews scroll sideways by themselves (Lenis leaves them alone too)
+        skip: !!ev.target.closest?.('[data-lenis-prevent-touch]'),
+        side: pos >= s.from - 2 && pos <= s.to + 2 ? s : null,   // started on the pinned favourites
+        dx: 0, dy: 0, axis: null, hist: [{ t: ev.timeStamp, d: 0 }],
+      };
+      return true;   // Lenis stops any glide under the finger
+    }
+    if (!g || g.skip) return true;
+
+    if (type === 'touchmove') {
+      g.dx += e.deltaX; g.dy += e.deltaY;
+      if (!g.axis && Math.abs(g.dx) + Math.abs(g.dy) > 10) g.axis = g.side && Math.abs(g.dx) > Math.abs(g.dy) ? 'x' : 'y';
+      if (g.axis === 'x') {
+        // sideways on the favourites: scroll so the slides follow the finger, kept between the first and last slide
+        const s = g.side, at = lenis.targetScroll;
+        e.deltaY = Math.min(s.end, Math.max(s.start, at + e.deltaX * s.k)) - at;
+      }
+      g.hist.push({ t: ev.timeStamp, d: e.deltaY });
+      if (g.hist.length > 12) g.hist.shift();
+      return true;
+    }
+
+    // touchend: the release is ours (zeroed, so Lenis adds no fling of its own)
+    e.deltaX = e.deltaY = 0;
+    // finger speed over its last ~100 ms of movement (0 if it was held still before lifting)
+    const hist = g.hist, lastMove = hist[hist.length - 1];
+    let i0 = hist.length - 1;
+    while (i0 > 1 && hist[i0 - 1].t >= lastMove.t - 100) i0--;
+    const v = hist.length < 2 || ev.timeStamp - lastMove.t > 120 ? 0
+      : (hist.slice(i0).reduce((a, h) => a + h.d, 0) / Math.max(8, lastMove.t - hist[i0 - 1].t)) * 1000;
+    const pos = lenis.targetScroll, s = slider();
+    const R = rests().filter((r) => r <= lenis.limit).sort((a, b) => a - b), last = R[R.length - 1];
+    const slideTiming = { base: 0.35, perScreen: 0.35, max: 1.4 };
+    if (g.axis === 'x') {
+      glide(pick(R.filter((r) => within(r, s)), pos, v), v, slideTiming);
+    } else if (pos < last - 2 || (pos <= last + 2 && v < 0)) {
+      const to = pick(R, pos, v);
+      glide(to, v, within(pos, s) && within(to, s) ? slideTiming : undefined);
+    } else if (Math.abs(v) > 60) {
+      const to = pos + v * FLING;
+      if (to < last) glide(last, v);
+      else lenis.scrollTo(to, { programmatic: false, lerp: 1 / (60 * FLING), force: true });
+    }
+    g = null;
+    return true;
+  };
+}
+
 let cup = null;
 let heroScroll = null;   // the hero's scroll progress drives the cup
 const bar = $('[data-bar]');
@@ -316,12 +395,15 @@ if (!reduced && window.gsap) {
   const { gsap, ScrollTrigger, SplitText } = window;
   gsap.registerPlugin(ScrollTrigger, SplitText);
 
-  // A phone swipe carries the page a screen or two, so on touch phones the scroll-driven parts (cup, story,
-  // favourites) get ROOM times more scroll: the same swipe plays less of the animation. Mouse/trackpad: 1.
-  const ROOM = matchMedia('(hover: none) and (pointer: coarse)').matches ? 2 : 1;
-  document.documentElement.style.setProperty('--room', ROOM);
-
-  lenis =new window.Lenis({ lerp: 0.1 });
+  // Touch phones: Lenis takes over touch scrolling (syncTouch) so touchGlide() below can pace it: the finger drags
+  // the page 1:1, and on release inside the scroll story the page glides on to the next scene at a steady pace.
+  // Mouse/trackpad scrolling is untouched.
+  const GLIDE = matchMedia('(hover: none) and (pointer: coarse)').matches;
+  let onTouch = null;   // set once the story's positions are known (below)
+  lenis = new window.Lenis(GLIDE
+    ? { lerp: 0.1, syncTouch: true, virtualScroll: (e) => (onTouch ? onTouch(e) : true) }
+    : { lerp: 0.1 });
+  if (GLIDE) document.documentElement.classList.add('glide');
   lenis.on('scroll', ScrollTrigger.update);
   gsap.ticker.add((t) => lenis.raf(t * 1000));
   gsap.ticker.lagSmoothing(0);
@@ -340,7 +422,7 @@ if (!reduced && window.gsap) {
   heroScroll = ScrollTrigger.create({ trigger: hero, start: 'top top', end: 'bottom bottom', onUpdate: (self) => cup?.setProgress(self.progress) });
   // once the camera dives into the (light) latte, the bar needs its own background
   ScrollTrigger.create({ trigger: hero, start: () => `top+=${(hero.offsetHeight - innerHeight) * 0.55} top`, end: 'max', toggleClass: { targets: bar, className: 'is-solid' } });
-  gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: `+=${55 * ROOM}%`, scrub: true } })
+  gsap.timeline({ scrollTrigger: { trigger: hero, start: 'top top', end: '+=55%', scrub: true } })
     .to(heroFoot, { autoAlpha: 0, y: 40, ease: 'none' }, 0)
     .to(chars, { y: () => -0.8 * chars[0].offsetHeight, stagger: 0.04, ease: 'none' }, 0)
     .to(heroName, { opacity: 0, ease: 'none' }, 0)
@@ -415,6 +497,7 @@ if (!reduced && window.gsap) {
   const MORPH = 2.2;
   let t = 0, morphStart = -1;
   const story = gsap.timeline({ paused: true });
+  const storyRests = [];   // timeline times where a scene is complete (phones glide from one to the next)
   steps.forEach((step, i) => {
     const title = SplitText.create(step.querySelector('h3'), { type: 'lines', mask: 'lines' });
     const afterMorph = bean && morphCfg.afterStep === i - 1;
@@ -440,6 +523,9 @@ if (!reduced && window.gsap) {
     story.to(step, { opacity: 1, duration: 0.25 }, t + 0.1)
       .from(title.lines, { yPercent: 110, duration: 0.45, stagger: 0.08, ease: 'power3.out' }, t + 0.1)
       .from(step.querySelector('p'), { opacity: 0, y: 20, duration: 0.35 }, t + 0.3);
+    // the step is in once its text has landed (after the morph: once the bean has settled on the pile);
+    // every step but the last starts to leave at t + 1.0
+    storyRests.push(t + (afterMorph ? (morphCfg.landOn ? 0.96 : 0.9) : 0.72));
 
     if (i === steps.length - 1) { story.to({}, { duration: 0.6 }, t + 0.6); return; }   // hold the last step
 
@@ -466,6 +552,7 @@ if (!reduced && window.gsap) {
           .from(lines, { yPercent: 110, duration: 0.4, stagger: 0.08, ease: 'power3.out' }, at)
           .from(c.el.querySelector('p'), { opacity: 0, y: 20, duration: 0.3 }, at + 0.12)
           .to(c.el, { opacity: 0, y: -30, duration: 0.3 }, until - 0.3);
+        storyRests.push(Math.min(at + 0.5, until - 0.35));
       });
       story
         .to(story3d, { opacity: 0, duration: 0.1, ease: 'none' }, morphStart + MORPH - 0.02);
@@ -482,18 +569,19 @@ if (!reduced && window.gsap) {
     bean.setProgress(0);
   }
   // section length follows the timeline: ~70% of a screen of scrolling per beat
-  storyEl.style.height = `${Math.round(story.duration() * 70 * ROOM + 70)}vh`;
-  ScrollTrigger.create({ trigger: storyEl, start: 'top 35%', end: 'bottom bottom', scrub: 0.6, animation: story, invalidateOnRefresh: true });
+  storyEl.style.height = `${Math.round(story.duration() * 70 + 70)}vh`;
+  const storyScroll = ScrollTrigger.create({ trigger: storyEl, start: 'top 35%', end: 'bottom bottom', scrub: 0.6, animation: story, invalidateOnRefresh: true });
   gsap.to('[data-story-bar]', { scaleX: 1, ease: 'none', scrollTrigger: { trigger: storyEl, start: 'top top', end: 'bottom bottom', scrub: true } });
 
   // house favourites: vertical scroll moves the slides sideways
   const sig = $('[data-sig]');
   const slides = $$('.sig__slide', sigTrack);
-  sig.style.height = `${Math.round(slides.length * 85 * ROOM + 160)}vh`;
+  sig.style.height = `${slides.length * 85 + 160}vh`;
   const slide = gsap.to(sigTrack, {
     x: () => -(sigTrack.scrollWidth - innerWidth), ease: 'none',
     // hold the first and last slide for a moment before/after the sideways move
-    scrollTrigger: { trigger: sig, start: () => `top+=${innerHeight * 0.3} top`, end: () => `bottom-=${innerHeight * 0.3} bottom`, scrub: 0.5, invalidateOnRefresh: true },
+    // (phones: the slides stay on the finger, the glide already smooths them)
+    scrollTrigger: { trigger: sig, start: () => `top+=${innerHeight * 0.3} top`, end: () => `bottom-=${innerHeight * 0.3} bottom`, scrub: GLIDE ? true : 0.5, invalidateOnRefresh: true },
   });
   slides.forEach((s) => {
     gsap.fromTo(s.querySelector('.sig__img'), { rotation: -12, scale: 0.82, transformOrigin: "50% 90%" }, {
@@ -501,6 +589,26 @@ if (!reduced && window.gsap) {
       scrollTrigger: { trigger: s, containerAnimation: slide, start: 'left right', end: 'center center', scrub: true },
     });
   });
+
+  if (GLIDE) {
+    const sl = slide.scrollTrigger;
+    onTouch = touchGlide(lenis, {
+      // top of the cup, the cup seen from above, each story scene, each favourite
+      rests: () => {
+        const n = slides.length, d = story.duration();
+        return [
+          0, heroScroll.end,
+          ...storyRests.map((x) => storyScroll.start + (x / d) * (storyScroll.end - storyScroll.start)),
+          ...slides.map((_, i) => sl.start + (n > 1 ? i / (n - 1) : 0) * (sl.end - sl.start)),
+        ];
+      },
+      // favourites: pinned from..to, slides move between start..end, k = scroll per pixel of sideways slide
+      slider: () => ({
+        from: sl.start - innerHeight * 0.3, to: sl.end + innerHeight * 0.3, start: sl.start, end: sl.end,
+        k: (sl.end - sl.start) / Math.max(1, sigTrack.scrollWidth - innerWidth),
+      }),
+    });
+  }
 
   // menu: highlight the category you're in
   const tabs = $$('.menu__tab', tabsEl);

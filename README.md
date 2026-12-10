@@ -62,5 +62,13 @@ If you replace any of the cherry/bean photos, run `python tools/make-textures.py
 | `assets/img/` | WebP versions of `../images/` |
 | `vendor/` | GSAP + ScrollTrigger + SplitText, Lenis, QR code generator |
 
+On touch phones the scroll story is paced (`touchGlide()` in `js/main.js`):
+- The finger drags the page 1:1.
+- On release, the page glides to the next complete scene at a steady speed: the cup seen from above, each story step and caption, then each favourite. A slow release settles on the nearest scene.
+- The favourites also follow sideways swipes.
+- Below the favourites, a release flings like a normal phone, but a fling back up stops on the last favourite.
+- The menu tabs and reviews strip keep their own native sideways swipe (`data-lenis-prevent-touch`).
+- Mouse and trackpad scrolling is not affected.
+
 If the visitor's system asks for reduced motion, the page skips the pinned scenes and shows everything as normal sections.
 If the phone has no WebGL, a photo replaces the 3D cup. If it can't run the wave simulation, the latte stays still.
