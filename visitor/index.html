@@ -4,20 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Visitors</title>
+<title>Live</title>
 <style>
   :root { --bg:#0f1512; --card:#18211c; --line:#26332b; --text:#e9efe9; --dim:#8fa197; --green:#3ddc84; --gold:#e3a23b; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .wrap { max-width:980px; margin:0 auto; padding:20px 16px 60px; }
-  h1 { font-size:18px; margin:0 0 16px; font-weight:600; color:var(--dim); }
+  .wrap { max-width:820px; margin:0 auto; padding:20px 16px 60px; }
+  h1 { font-size:16px; margin:0 0 14px; font-weight:600; color:var(--dim); }
   h2 { font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:28px 0 10px; font-weight:600; }
-  .stats { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
-  .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
-  .stat b { display:block; font-size:30px; line-height:1.1; font-variant-numeric:tabular-nums; }
-  .stat span { color:var(--dim); font-size:13px; }
-  .stat.live b { color:var(--green); }
-  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--green); margin-right:6px; animation:pulse 1.6s infinite; }
+  .big { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; display:flex; align-items:center; gap:14px; }
+  .big b { font-size:54px; line-height:1; color:var(--green); font-variant-numeric:tabular-nums; }
+  .big span { color:var(--dim); }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--green); margin-right:7px; animation:pulse 1.6s infinite; }
+  .dot.off { background:#ff7a7a; animation:none; }
   @keyframes pulse { 50% { opacity:.25; } }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
   .row { display:flex; gap:12px; align-items:center; padding:12px 14px; border-top:1px solid var(--line); }
@@ -26,172 +25,125 @@
   .row .where { font-weight:600; }
   .row .meta { color:var(--dim); font-size:13px; }
   .row .right { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:99px; border:1px solid var(--line); color:var(--dim); margin-left:6px; vertical-align:1px; }
-  .tag.wa { color:var(--gold); border-color:var(--gold); }
-  .tag.new { color:var(--green); border-color:var(--green); }
+  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:99px; border:1px solid var(--gold); color:var(--gold); margin-left:6px; vertical-align:1px; }
   .empty { padding:16px 14px; color:var(--dim); }
-  .places { display:flex; flex-wrap:wrap; gap:8px; }
-  .place { background:var(--card); border:1px solid var(--line); border-radius:99px; padding:6px 12px; font-size:14px; }
-  .place b { margin-left:6px; color:var(--gold); }
   .gate { max-width:300px; margin:30vh auto 0; text-align:center; }
   .gate input { width:100%; padding:14px; font-size:20px; text-align:center; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); letter-spacing:.3em; }
   .gate p { color:#ff7a7a; min-height:1.5em; }
   .foot { color:var(--dim); font-size:12px; margin-top:24px; }
-  @media (max-width:640px) { .stats { grid-template-columns:repeat(2, 1fr); } }
 </style>
 </head>
 <body>
 <div class="gate" id="gate" hidden>
-  <input id="pw" type="password" inputmode="numeric" autocomplete="off" placeholder="Code" autofocus>
+  <input id="pw" type="password" inputmode="numeric" autocomplete="off" placeholder="Code">
   <p id="err"></p>
 </div>
 <div class="wrap" id="app" hidden>
-  <h1>Mersad website: visitors</h1>
-  <div class="stats">
-    <div class="stat live"><b id="sLive">0</b><span><i class="dot"></i>on the site now</span></div>
-    <div class="stat"><b id="sToday">0</b><span>visits today</span></div>
-    <div class="stat"><b id="sPeople">0</b><span>people (all time)</span></div>
-    <div class="stat"><b id="sVisits">0</b><span>visits (all time)</span></div>
-  </div>
+  <h1>Mersad website: live</h1>
+  <div class="big"><b id="count">0</b><span><i class="dot" id="dot"></i><span id="state">connecting…</span></span></div>
 
-  <h2>Live now</h2>
+  <h2>On the site now</h2>
   <div class="card" id="live"></div>
 
-  <h2>Where they're from</h2>
-  <div class="places" id="places"></div>
+  <h2>Came and left while this page was open</h2>
+  <div class="card" id="gone"></div>
 
-  <h2>All visits</h2>
-  <div class="card" id="history"></div>
-
-  <p class="foot">Updates every 5 seconds. Times are UAE time. This device is not counted as a visitor. <span id="upd"></span></p>
+  <p class="foot">Live only. Nothing is saved: close this page and the "came and left" list is gone. Times are UAE time. This device is not counted.</p>
 </div>
-<script>
-(function () {
-  var SB_URL = "https://wvguryffzamcksuiyjsb.supabase.co";
-  var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind2Z3VyeWZmemFtY2tzdWl5anNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQzMjEwNzksImV4cCI6MjA3OTg5NzA3OX0.O6Pf1STfvwkvgTmifILCt9_9a1dll3kPpn_Adk0NZ8w";
+<script type="module">
+  const SB_URL = "https://wvguryffzamcksuiyjsb.supabase.co";
+  const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind2Z3VyeWZmemFtY2tzdWl5anNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQzMjEwNzksImV4cCI6MjA3OTg5NzA3OX0.O6Pf1STfvwkvgTmifILCt9_9a1dll3kPpn_Adk0NZ8w";
   try { localStorage.setItem("mersad_me", "1"); } catch (e) {}
 
-  var regionNames = null;
+  let regionNames = null;
   try { regionNames = new Intl.DisplayNames(["en"], { type: "region" }); } catch (e) {}
-  function flag(cc) {
-    if (!cc || cc.length !== 2) return "";
-    return String.fromCodePoint.apply(null, cc.toUpperCase().split("").map(function (c) { return 127397 + c.charCodeAt(0); }));
-  }
-  function country(cc) { try { return regionNames ? regionNames.of(cc) : cc; } catch (e) { return cc; } }
-  function where(v) {
-    var parts = [];
-    if (v.city) parts.push(v.city);
-    if (v.country) parts.push(country(v.country));
+  const flag = (cc) => cc && cc.length === 2 ? String.fromCodePoint(...cc.toUpperCase().split("").map(c => 127397 + c.charCodeAt(0))) : "";
+  const countryName = (cc) => { try { return regionNames ? regionNames.of(cc) : cc; } catch (e) { return cc; } };
+  const where = (v) => {
+    const parts = [v.city, v.country && countryName(v.country)].filter(Boolean);
     return (flag(v.country) + " " + (parts.join(", ") || "Unknown place")).trim();
-  }
-  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  function dur(s) {
-    s = s || 0;
+  };
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const dur = (ms) => {
+    let s = Math.max(0, Math.round(ms / 1000));
     if (s < 60) return s + "s";
-    var m = Math.floor(s / 60);
+    const m = Math.floor(s / 60);
     if (m < 60) return m + "m " + (s % 60) + "s";
     return Math.floor(m / 60) + "h " + (m % 60) + "m";
-  }
-  var fmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  var dayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dubai" });
-  function ago(t, now) {
-    var s = Math.round((now - new Date(t)) / 1000);
-    if (s < 60) return "just now";
-    if (s < 3600) return Math.floor(s / 60) + " min ago";
-    if (s < 86400) return Math.floor(s / 3600) + " h ago";
-    return Math.floor(s / 86400) + " d ago";
-  }
-  function source(ref) {
-    if (!ref) return "direct / WhatsApp";
-    try { var h = new URL(ref).hostname.replace(/^www\./, ""); return h.indexOf("vercel.app") >= 0 ? "" : "from " + h; } catch (e) { return ""; }
-  }
+  };
+  const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dubai", hour: "2-digit", minute: "2-digit" });
+  const source = (ref) => {
+    if (!ref) return "direct / WhatsApp link";
+    try { const h = new URL(ref).hostname.replace(/^www\./, ""); return h.includes("vercel.app") ? "" : "from " + h; } catch (e) { return ""; }
+  };
 
-  function row(v, now, firstOfPerson, isLive) {
-    var bits = [v.device || "", source(v.ref)].filter(Boolean);
-    if (v.ip) bits.push(v.ip);
-    var tags = "";
-    if (firstOfPerson === false) tags += '<span class="tag">returning</span>';
-    if (v.wa_clicks > 0) tags += '<span class="tag wa">tapped WhatsApp ×' + v.wa_clicks + "</span>";
-    return '<div class="row"><div class="main"><div class="where">' + esc(where(v)) + tags + "</div>" +
-      '<div class="meta">' + esc(bits.join(" · ")) + "</div></div>" +
-      '<div class="right"><div>' + (isLive ? "on " : "") + dur(v.seconds) + " · " + (v.max_scroll || 0) + "% scrolled</div>" +
-      '<div class="meta">' + (isLive ? "active " + ago(v.last_seen, now) : esc(fmt.format(new Date(v.first_seen)))) + "</div></div></div>";
+  function row(v, endMs) {
+    const bits = [[v.device, v.os].filter(Boolean).join(" · "), source(v.ref)].filter(Boolean);
+    const tags = v.wa > 0 ? `<span class="tag">tapped WhatsApp ×${v.wa}</span>` : "";
+    const start = new Date(v.since);
+    const time = endMs ? `${clock.format(start)} – ${clock.format(new Date(endMs))}` : `since ${clock.format(start)}`;
+    return `<div class="row"><div class="main"><div class="where">${esc(where(v))}${tags}</div>` +
+      `<div class="meta">${esc(bits.join(" · "))}</div></div>` +
+      `<div class="right"><div>${dur((endMs || Date.now()) - start)} · ${v.scroll || 0}% scrolled</div>` +
+      `<div class="meta">${time}</div></div></div>`;
   }
 
-  function render(d) {
-    var now = new Date(d.now);
-    var visits = d.visits || [];
-    var live = visits.filter(function (v) { return now - new Date(v.last_seen) < 40000; });
-    var today = dayFmt.format(now);
-    var people = {};
-    visits.forEach(function (v) { people[v.vid || v.sid] = (people[v.vid || v.sid] || 0) + 1; });
+  let live = {};      // sid -> latest meta
+  const gone = [];    // { v, left }
 
-    document.getElementById("sLive").textContent = live.length;
-    document.getElementById("sToday").textContent = visits.filter(function (v) { return dayFmt.format(new Date(v.first_seen)) === today; }).length;
-    document.getElementById("sPeople").textContent = Object.keys(people).length;
-    document.getElementById("sVisits").textContent = d.total || visits.length;
-
-    // first visit of each person = the oldest one
-    var seen = {}, first = {};
-    visits.slice().reverse().forEach(function (v) { var k = v.vid || v.sid; first[v.sid] = !seen[k]; seen[k] = 1; });
-
-    document.getElementById("live").innerHTML = live.length
-      ? live.map(function (v) { return row(v, now, first[v.sid], true); }).join("")
+  function render() {
+    const list = Object.values(live).sort((a, b) => new Date(a.since) - new Date(b.since));
+    document.getElementById("count").textContent = list.length;
+    document.getElementById("live").innerHTML = list.length
+      ? list.map(v => row(v)).join("")
       : '<div class="empty">Nobody on the site right now.</div>';
-
-    var places = {};
-    visits.forEach(function (v) { var k = where(v); places[k] = (places[k] || 0) + 1; });
-    var pl = Object.keys(places).sort(function (a, b) { return places[b] - places[a]; });
-    document.getElementById("places").innerHTML = pl.length
-      ? pl.map(function (k) { return '<span class="place">' + esc(k) + "<b>" + places[k] + "</b></span>"; }).join("")
-      : '<span class="place">No visits yet</span>';
-
-    document.getElementById("history").innerHTML = visits.length
-      ? visits.map(function (v) { return row(v, now, first[v.sid], false); }).join("")
-      : '<div class="empty">No visits yet. Counting started when this page went up.</div>';
-
-    document.getElementById("upd").textContent = "Last update " + new Date().toLocaleTimeString();
+    document.getElementById("gone").innerHTML = gone.length
+      ? gone.slice().reverse().map(g => row(g.v, g.left)).join("")
+      : '<div class="empty">Nobody yet.</div>';
   }
 
-  var pw = "";
-  try { pw = localStorage.getItem("mersad_pw") || ""; } catch (e) {}
-
-  function load() {
-    return fetch(SB_URL + "/rest/v1/rpc/mersad_stats", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", apikey: SB_KEY, Authorization: "Bearer " + SB_KEY },
-      body: JSON.stringify({ pw: pw })
-    }).then(function (r) {
-      if (!r.ok) throw new Error(r.status);
-      return r.json();
+  async function connect() {
+    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+    const sb = createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const ch = sb.channel("mersad-live", { config: { presence: { key: "viewer-" + Math.random().toString(36).slice(2) } } });
+    ch.on("presence", { event: "sync" }, () => {
+      const state = ch.presenceState();
+      const next = {};
+      for (const key in state) {
+        const metas = state[key];
+        const m = metas && metas[metas.length - 1];
+        if (m && m.sid) next[m.sid] = m;
+      }
+      for (const sid in live) if (!next[sid]) gone.push({ v: live[sid], left: Date.now() });
+      live = next;
+      render();
+    });
+    ch.subscribe((status) => {
+      const ok = status === "SUBSCRIBED";
+      document.getElementById("dot").className = ok ? "dot" : "dot off";
+      document.getElementById("state").textContent = ok ? "on the site now" : "reconnecting…";
     });
   }
 
-  function showApp(d) {
+  function open() {
     document.getElementById("gate").hidden = true;
     document.getElementById("app").hidden = false;
-    render(d);
+    render();
+    setInterval(render, 1000);
+    connect().catch(() => { document.getElementById("state").textContent = "can't connect"; });
   }
 
-  function start() {
-    load().then(function (d) {
-      try { localStorage.setItem("mersad_pw", pw); } catch (e) {}
-      showApp(d);
-      setInterval(function () { load().then(render).catch(function () {}); }, 5000);
-    }).catch(function () {
-      document.getElementById("gate").hidden = false;
-      document.getElementById("app").hidden = true;
-      if (pw) document.getElementById("err").textContent = "Wrong code";
-      document.getElementById("pw").focus();
+  const input = document.getElementById("pw");
+  if (localStorage.getItem("mersad_pw") === "1234") open();
+  else {
+    document.getElementById("gate").hidden = false;
+    input.focus();
+    input.addEventListener("input", () => {
+      if (input.value.length < 4) return;
+      if (input.value === "1234") { localStorage.setItem("mersad_pw", "1234"); open(); }
+      else { document.getElementById("err").textContent = "Wrong code"; input.value = ""; }
     });
   }
-
-  document.getElementById("pw").addEventListener("keyup", function (e) {
-    var v = e.target.value;
-    if (v.length >= 4 || e.key === "Enter") { pw = v; e.target.value = ""; start(); }
-  });
-  start();
-})();
 </script>
 </body>
 </html>
